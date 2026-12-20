@@ -1,0 +1,30 @@
+{
+  "name": "directsms-ramchat-hub",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000 -H 0.0.0.0",
+    "build": "NODE_ENV=production NODE_OPTIONS='--max-old-space-size=1280' next build",
+    "start": "next start",
+    "lint": "NODE_OPTIONS='--max-old-space-size=1280' eslint ."
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "lucide-react": "^0.553.0",
+    "next": "^15.4.9",
+    "pg": "^8.23.1",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.1.11",
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "9.39.1",
+    "eslint-config-next": "16.0.8",
+    "tailwindcss": "4.1.11",
+    "typescript": "5.9.3"
+  }
+}

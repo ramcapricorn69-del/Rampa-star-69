@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RamChat</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #020617;
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow: hidden;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .screen {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #020617;
+    }
+    .top-bar {
+      padding: 12px 16px;
+      flex-shrink: 0;
+    }
+    .back-btn {
+      width: 40px;
+      height: 40px;
+      border: none;
+      border-radius: 12px;
+      background: transparent;
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .back-btn:active {
+      background: rgba(30, 41, 59, 0.7);
+      color: #ffffff;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 16px 24px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .messages.visible {
+      display: flex;
+    }
+    .msg-row {
+      display: flex;
+      justify-content: flex-start;
+    }
+    .bubble {
+      max-width: 85%;
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      border-bottom-left-radius: 4px;
+      padding: 12px 16px;
+      font-size: 14px;
+      line-height: 1.5;
+      word-break: break-word;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .sender {
+      font-size: 11px;
+      font-weight: 600;
+      color: #a5b4fc;
+      margin-bottom: 4px;
+    }
+    .msg-text {
+      white-space: pre-wrap;
+    }
+    .msg-time {
+      font-size: 10px;
+      text-align: right;
+      margin-top: 6px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <main class="screen">
+    <div class="top-bar">
+      <button id="backBtn" class="back-btn" type="button" aria-label="Back">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="pointer-events:none">
+          <path d="m12 19-7-7 7-7" />
+          <path d="M19 12H5" />
+        </svg>
+      </button>
+    </div>
+    <div id="messageContainer" class="messages"></div>
+  </main>
+
+  <script>
+    // Single-screen offline UI using textContent only (zero innerHTML).
+    // Incoming messages stay hidden by default and auto-expire after 10 minutes.
+    // Short tap on back button exits the app; 1-minute continuous hold toggles show/hide.
+    const TEN_MINUTES_MS = 10 * 60 * 1000;
+    const LONG_PRESS_TOGGLE_MS = 60 * 1000;
+    let messages = [];
+    let showMessages = false;
+    let holdTimer = null;
+    let longPressTriggered = false;
+    let isPressing = false;
+
+    const messageContainer = document.getElementById('messageContainer');
+    const backBtn = document.getElementById('backBtn');
+
+    function pruneExpired() {
+      const now = Date.now();
+      const fresh = messages.filter((m) => now - m.receivedAtMs < TEN_MINUTES_MS);
+      if (fresh.length !== messages.length) {
+        messages = fresh;
+        renderMessages();
+      }
+    }
+
+    function renderMessages() {
+      messageContainer.classList.toggle('visible', showMessages);
+      messageContainer.replaceChildren();
+      if (!showMessages) return;
+
+      messages.forEach((msg) => {
+        const row = document.createElement('div');
+        row.className = 'msg-row';
+
+        const bubble = document.createElement('div');
+        bubble.className = 'bubble';
+
+        if (msg.senderName) {
+          const sender = document.createElement('div');
+          sender.className = 'sender';
+          sender.textContent = msg.senderName;
+          bubble.appendChild(sender);
+        }
+
+        const text = document.createElement('div');
+        text.className = 'msg-text';
+        text.textContent = msg.text;
+        bubble.appendChild(text);
+
+        const time = document.createElement('div');
+        time.className = 'msg-time';
+        time.textContent = msg.time;
+        bubble.appendChild(time);
+
+        row.appendChild(bubble);
+        messageContainer.appendChild(row);
+      });
+      messageContainer.scrollTop = messageContainer.scrollHeight;
+    }
+
+    function clearHoldTimer() {
+      if (holdTimer !== null) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+    }
+
+    function startHold() {
+      if (isPressing) return;
+      isPressing = true;
+      longPressTriggered = false;
+      clearHoldTimer();
+      holdTimer = setTimeout(() => {
+        longPressTriggered = true;
+        holdTimer = null;
+        showMessages = !showMessages;
+        renderMessages();
+      }, LONG_PRESS_TOGGLE_MS);
+    }
+
+    function endHold() {
+      if (!isPressing) return;
+      isPressing = false;
+      clearHoldTimer();
+      if (!longPressTriggered) {
+        if (window.RamChatBridge && typeof window.RamChatBridge.exitApp === 'function') {
+          window.RamChatBridge.exitApp();
+        } else if (window.history.length > 1) {
+          window.history.back();
+        }
+      }
+      longPressTriggered = false;
+    }
+
+    function cancelHold() {
+      isPressing = false;
+      clearHoldTimer();
+      longPressTriggered = false;
+    }
+
+    backBtn.addEventListener('pointerdown', startHold);
+    backBtn.addEventListener('pointerup', endHold);
+    backBtn.addEventListener('pointerleave', cancelHold);
+    backBtn.addEventListener('pointercancel', cancelHold);
+    backBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.onRamChatIncoming = function (payload) {
+      if (!payload || !payload.body) return;
+      const text = String(payload.body).trim();
+      if (!text) return;
+      const senderName = payload.senderName ? String(payload.senderName).trim() : '';
+      const parsed = payload.createdAt ? Date.parse(String(payload.createdAt)) : NaN;
+      const receivedAtMs = Number.isFinite(parsed) ? parsed : Date.now();
+      if (Date.now() - receivedAtMs >= TEN_MINUTES_MS) return;
+
+      const id = payload.id ? String(payload.id) : 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      if (messages.some((m) => m.id === id)) return;
+
+      const time = new Date(receivedAtMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      messages = messages.filter((m) => Date.now() - m.receivedAtMs < TEN_MINUTES_MS);
+      messages.push({ id, senderName, text, time, receivedAtMs });
+      if (showMessages) renderMessages();
+    };
+
+    window.clearExpiredRamChat = pruneExpired;
+    setInterval(pruneExpired, 15000);
+    renderMessages();
+  </script>
+</body>
+</html>

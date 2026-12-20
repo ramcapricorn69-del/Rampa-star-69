@@ -1,0 +1,61 @@
+name: Build Owner APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      owner_app_url:
+        description: "Your hosted DirectSMS Owner HTTPS URL (e.g. https://your-app.vercel.app)"
+        required: false
+        type: string
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "android-owner/**"
+      - ".github/workflows/build-owner-apk.yml"
+
+jobs:
+  build-owner-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-owner
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build Shrunk Owner APK
+        env:
+          INPUT_URL: ${{ inputs.owner_app_url }}
+          VAR_URL: ${{ vars.OWNER_APP_URL }}
+        run: |
+          OWNER_URL="${INPUT_URL:-$VAR_URL}"
+          if [ -n "$OWNER_URL" ]; then
+            echo "Using Owner URL: $OWNER_URL"
+            gradle assembleRelease --no-daemon -POWNER_APP_URL="$OWNER_URL"
+          else
+            echo "Warning: OWNER_APP_URL not set; building with placeholder URL."
+            gradle assembleRelease --no-daemon
+          fi
+          ls -lh app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload Owner APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DirectSMS-Owner-APK
+          path: android-owner/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30

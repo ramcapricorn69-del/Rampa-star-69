@@ -6,7 +6,7 @@ plugins {
 val rawOwnerUrl = (
     project.findProperty("OWNER_APP_URL") as String?
         ?: System.getenv("OWNER_APP_URL")
-        ?: "https://your-directsms-host.example.com"
+        ?: "https://rampa-star-69.netlify.app"
 ).trim().trimEnd('/')
 
 val safeOwnerUrl = rawOwnerUrl.replace("\\", "").replace("\"", "")
@@ -22,11 +22,8 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
+        resourceConfigurations.add("en")
         buildConfigField("String", "OWNER_APP_URL", "\"$safeOwnerUrl\"")
-    }
-
-    androidResources {
-        localeFilters.add("en")
     }
 
     buildFeatures {

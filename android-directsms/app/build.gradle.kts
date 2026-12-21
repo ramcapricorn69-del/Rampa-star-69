@@ -11,7 +11,7 @@ if (file("google-services.json").exists()) {
 val rawBaseUrl = (
     project.findProperty("DIRECTSMS_BASE_URL") as String?
         ?: System.getenv("RAMCHAT_API_BASE_URL")
-        ?: "https://your-directsms-host.example.com"
+        ?: "https://rampa-star-69.netlify.app"
 ).trim().trimEnd('/')
 
 val safeBaseUrl = rawBaseUrl.replace("\\", "").replace("\"", "")
@@ -27,12 +27,9 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        buildConfigField("String", "DIRECTSMS_BASE_URL", "\"$safeBaseUrl\"")
-    }
-
-    androidResources {
         // Strips 80+ unused translated framework strings without affecting UTF-8 Amharic messages
-        localeFilters.add("en")
+        resourceConfigurations.add("en")
+        buildConfigField("String", "DIRECTSMS_BASE_URL", "\"$safeBaseUrl\"")
     }
 
     buildFeatures {

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       api_base_url:
-        description: "Owner hosted HTTPS backend URL (e.g. https://your-app.vercel.app)"
+        description: "Owner hosted HTTPS backend URL (e.g. https://rampa-star-69.netlify.app)"
         required: false
         type: string
   push:
@@ -14,6 +14,9 @@ on:
     paths:
       - "android-directsms/**"
       - ".github/workflows/build-ramchat-apk.yml"
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -41,19 +44,31 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_SDK" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Ensure debug signing keystore exists
+      - name: Configure release signing keystore (optional permanent key)
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            mkdir -p "$HOME/.android"
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Using permanent release signing keystore."
+          else
+            echo "No release keystore secrets set — using fallback debug keystore."
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              mkdir -p "$HOME/.android"
+              keytool -genkeypair -v \
+                -keystore "$HOME/.android/debug.keystore" \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+            fi
           fi
 
       - name: Set up Gradle
@@ -76,21 +91,34 @@ jobs:
         env:
           INPUT_URL: ${{ inputs.api_base_url }}
           VAR_URL: ${{ vars.RAMCHAT_API_BASE_URL }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           BASE_URL="${INPUT_URL:-$VAR_URL}"
           if [ -n "$BASE_URL" ]; then
             echo "Using backend URL: $BASE_URL"
             gradle assembleRelease --no-daemon --stacktrace -PDIRECTSMS_BASE_URL="$BASE_URL"
           else
-            echo "Warning: RAMCHAT_API_BASE_URL not set; building with placeholder URL."
             gradle assembleRelease --no-daemon --stacktrace
           fi
-          ls -lh app/build/outputs/apk/release/app-release.apk
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/RamChat.apk
+          ls -lh app/build/outputs/apk/release/RamChat.apk
 
       - name: Upload RamChat APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: RamChat-APK
-          path: android-directsms/app/build/outputs/apk/release/app-release.apk
+          path: android-directsms/app/build/outputs/apk/release/RamChat.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish RamChat.apk to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ramchat-latest
+          name: RamChat APK (Latest)
+          body: Direct installable APK for RamChat (no zip needed).
+          files: android-directsms/app/build/outputs/apk/release/RamChat.apk
+          fail_on_unmatched_files: true
+          make_latest: "true"

@@ -32,7 +32,7 @@ android {
 
     androidResources {
         // Strips 80+ unused translated framework strings without affecting UTF-8 Amharic messages
-        localeFilters += listOf("en")
+        localeFilters.add("en")
     }
 
     buildFeatures {

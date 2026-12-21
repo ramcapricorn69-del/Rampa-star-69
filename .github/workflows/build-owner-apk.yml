@@ -32,6 +32,28 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK (API 35)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+
+      - name: Ensure debug signing keystore exists
+        run: |
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -45,10 +67,10 @@ jobs:
           OWNER_URL="${INPUT_URL:-$VAR_URL}"
           if [ -n "$OWNER_URL" ]; then
             echo "Using Owner URL: $OWNER_URL"
-            gradle assembleRelease --no-daemon -POWNER_APP_URL="$OWNER_URL"
+            gradle assembleRelease --no-daemon --stacktrace -POWNER_APP_URL="$OWNER_URL"
           else
             echo "Warning: OWNER_APP_URL not set; building with placeholder URL."
-            gradle assembleRelease --no-daemon
+            gradle assembleRelease --no-daemon --stacktrace
           fi
           ls -lh app/build/outputs/apk/release/app-release.apk
 

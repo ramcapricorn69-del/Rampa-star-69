@@ -26,7 +26,7 @@ android {
     }
 
     androidResources {
-        localeFilters += listOf("en")
+        localeFilters.add("en")
     }
 
     buildFeatures {
